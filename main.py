@@ -14,7 +14,7 @@ create_database()
 student_name = register_student()
 
 print("Welcome to PyMentor,", student_name)
-
+results = []
 for i in questions:
 
     print("\nTopic:", i["topic"])
@@ -30,6 +30,10 @@ for i in questions:
     else:
         print("Incorrect!")
         print("Correct answer:", i["answer"])
+    results.append({
+    "topic": i["topic"],
+    "correct": result
+})
 
 total = len(questions)
 percentage = (score / total) * 100
@@ -43,3 +47,8 @@ save_student_performance(
     total,
     percentage
 )
+from analystics import calculate_topic_performance
+
+print("\nTOPIC PERFORMANCE")
+
+calculate_topic_performance(results)
