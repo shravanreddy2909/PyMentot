@@ -1,20 +1,16 @@
 
 from questions import questions
 from evaluator import evaluate_answer
-from database import create_database
-from student import register_student, save_student_performance
+from database import create_database, save_attempt, get_topic_performance
+from student import register_student
+from ml_model import predict_student
 
-score = 0
-
-print("================================")
-print("       WELCOME TO PYMENTOR")
-print("================================")
 create_database()
 
 student_name = register_student()
 
-print("Welcome to PyMentor,", student_name)
-results = []
+score = 0
+
 for i in questions:
 
     print("\nTopic:", i["topic"])
@@ -24,31 +20,31 @@ for i in questions:
 
     result = evaluate_answer(user_answer, i["answer"])
 
+    save_attempt(student_name, i["topic"], result)
+
     if result:
         print("Correct!")
         score += 1
     else:
-        print("Incorrect!")
-        print("Correct answer:", i["answer"])
-    results.append({
-    "topic": i["topic"],
-    "correct": result
-})
+        print("Wrong!")
 
 total = len(questions)
 percentage = (score / total) * 100
 
-print("\n========== RESULTS ==========")
-print("Score:", score, "/", total)
+print("\nYour score:", score, "/", total)
 print("Percentage:", round(percentage, 2), "%")
-save_student_performance(
-    student_name,
-    score,
-    total,
-    percentage
-)
-from analystics import calculate_topic_performance
 
-print("\nTOPIC PERFORMANCE")
+print("\n===== AI LEARNING RECOMMENDATIONS =====")
 
-calculate_topic_performance(results)
+records = get_topic_performance(student_name)
+
+for topic, correct, total_questions in records:
+
+    accuracy = (correct / total_questions) * 100
+
+    recommendation = predict_student(accuracy, total_questions)
+
+    print("\nTopic:", topic)
+    print("Accuracy:", roundj
+    (accuracy, 2), "%")
+    print("Recommendation:", recommendation)
