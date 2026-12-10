@@ -1,14 +1,8 @@
-
-from database import save_result
-
 def register_student():
-    name = input("Enter your name: ")
+    name = input("Enter your name: ").strip()
+
+    while not name:
+        print("Name cannot be empty.")
+        name = input("Enter your name: ").strip()
+
     return name
-
-
-def save_student_performance(name, score, total, percentage):
-    topic = "General Python"
-
-    save_result(name, topic, score, total, percentage)
-
-    print("Student performance saved successfully!")

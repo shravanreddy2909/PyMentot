@@ -1,50 +1,110 @@
 
 from questions import questions
 from evaluator import evaluate_answer
-from database import create_database, save_attempt, get_topic_performance
+from database import (
+    create_database,
+    create_session,
+    save_attempt,
+    get_topic_performance
+)
 from student import register_student
 from ml_model import predict_student
+from recomendations import recomend_topics
 
+
+# STEP 1: Initialize database
 create_database()
 
+# STEP 2: Register student
 student_name = register_student()
 
+# STEP 3: Create unique quiz session
+session_id = create_session(student_name)
+
+print("\n================================")
+print("       WELCOME TO PYMENTOR")
+print("================================")
+print("Student:", student_name)
+print("Session ID:", session_id)
+
+
+# STEP 4: Start quiz
 score = 0
+total = len(questions)
 
-for i in questions:
+for question in questions:
 
-    print("\nTopic:", i["topic"])
-    print("Question:", i["question"])
+    print("\nTopic:", question["topic"])
+    print("Question:", question["question"])
 
     user_answer = input("Your answer: ")
 
-    result = evaluate_answer(user_answer, i["answer"])
+    result = evaluate_answer(
+        user_answer,
+        question["answer"]
+    )
 
-    save_attempt(student_name, i["topic"], result)
+    # Save answer with session ID
+    save_attempt(
+        student_name,
+        question["topic"],
+        result,
+        session_id
+    )
 
     if result:
         print("Correct!")
         score += 1
     else:
         print("Wrong!")
+        print("Correct answer:", question["answer"])
 
-total = len(questions)
-percentage = (score / total) * 100
 
-print("\nYour score:", score, "/", total)
+# STEP 5: Display quiz result
+percentage = (score / total) * 100 if total > 0 else 0
+
+print("\n================================")
+print("          QUIZ RESULTS")
+print("================================")
+
+print("Score:", score, "/", total)
 print("Percentage:", round(percentage, 2), "%")
 
-print("\n===== AI LEARNING RECOMMENDATIONS =====")
 
-records = get_topic_performance(student_name)
+# STEP 6: Get current session performance
+records = get_topic_performance(
+    student_name,
+    session_id
+)
+
+topic_scores = {}
+
+print("\n===== ML LEARNING PREDICTIONS =====")
 
 for topic, correct, total_questions in records:
 
     accuracy = (correct / total_questions) * 100
 
-    recommendation = predict_student(accuracy, total_questions)
+    topic_scores[topic] = {
+        "correct": correct,
+        "total": total_questions
+    }
+
+    recommendation = predict_student(
+        accuracy,
+        total_questions
+    )
 
     print("\nTopic:", topic)
-    print("Accuracy:", roundj
-    (accuracy, 2), "%")
-    print("Recommendation:", recommendation)
+    print("Accuracy:", round(accuracy, 2), "%")
+    print("ML Prediction:", recommendation)
+
+
+# STEP 7: Rule-based practice recommendations
+print("\n===== PERSONALIZED PRACTICE PLAN =====")
+
+recomend_topics(topic_scores)
+
+
+print("\n===== QUIZ COMPLETED =====")
+print("Your session has been saved successfully!")

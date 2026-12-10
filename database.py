@@ -1,10 +1,14 @@
 
 import sqlite3
+import uuid
+from datetime import datetime
+
+
+DB_NAME = "pymentor.db"
 
 
 def create_database():
-
-    conn = sqlite3.connect("pymentor.db")
+    conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -19,21 +23,70 @@ def create_database():
     """)
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sessions (
+            session_id TEXT PRIMARY KEY,
+            student_name TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             student_name TEXT,
             topic TEXT,
-            is_correct INTEGER
+            is_correct INTEGER,
+            session_id TEXT
         )
     """)
+
+    # Upgrade an older attempts table safely
+    cursor.execute("PRAGMA table_info(attempts)")
+    columns = [column[1] for column in cursor.fetchall()]
+
+    if "session_id" not in columns:
+        cursor.execute(
+            "ALTER TABLE attempts ADD COLUMN session_id TEXT"
+        )
 
     conn.commit()
     conn.close()
 
 
-def save_result(name, topic, score, total, percentage):
+def create_session(name):
+    session_id = str(uuid.uuid4())
 
-    conn = sqlite3.connect("pymentor.db")
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        INSERT INTO sessions
+        (session_id, student_name, created_at)
+        VALUES (?, ?, ?)
+    """, (session_id, name, datetime.now().isoformat()))
+
+    conn.commit()
+    conn.close()
+
+    return session_id
+
+
+def save_attempt(name, topic, is_correct, session_id):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        INSERT INTO attempts
+        (student_name, topic, is_correct, session_id)
+        VALUES (?, ?, ?, ?)
+    """, (name, topic, int(is_correct), session_id))
+
+    conn.commit()
+    conn.close()
+
+
+def save_session_result(name, topic, score, total, percentage):
+    conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -46,35 +99,44 @@ def save_result(name, topic, score, total, percentage):
     conn.close()
 
 
-def save_attempt(name, topic, is_correct):
-
-    conn = sqlite3.connect("pymentor.db")
+def get_topic_performance(name, session_id):
+    conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
 
     cursor.execute("""
-        INSERT INTO attempts
-        (student_name, topic, is_correct)
-        VALUES (?, ?, ?)
-    """, (name, topic, int(is_correct)))
-
-    conn.commit()
-    conn.close()
-
-
-def get_topic_performance(name):
-
-    conn = sqlite3.connect("pymentor.db")
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT topic, SUM(is_correct), COUNT(*)
+        SELECT
+            topic,
+            SUM(is_correct),
+            COUNT(*)
         FROM attempts
         WHERE student_name = ?
+        AND session_id = ?
         GROUP BY topic
+    """, (name, session_id))
+
+    records = cursor.fetchall()
+    conn.close()
+
+    return records
+
+
+def get_student_history(name):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            session_id,
+            created_at,
+            COUNT(*),
+            SUM(is_correct)
+        FROM attempts
+        WHERE student_name = ?
+        GROUP BY session_id, created_at
+        ORDER BY created_at DESC
     """, (name,))
 
     records = cursor.fetchall()
-
     conn.close()
 
     return records
