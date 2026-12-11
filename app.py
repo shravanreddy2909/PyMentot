@@ -1,10 +1,11 @@
-
+import random
 import sqlite3
 import pandas as pd
 import streamlit as st
 from questions import questions
 from evaluator import evaluate_answer
 from database import create_database, create_session, save_attempt
+from ai_tutor import ask_tutor
 DB_NAME = "pymentor.db"
 
 st.set_page_config(
@@ -92,15 +93,22 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Choose a page",
-    ["Dashboard", "Take Quiz"]
+    ["Dashboard", "Take Quiz", "AI Tutor"]
 )
 
-if page == "Take Quiz":
+
+if  page == "Take Quiz":
 
     st.title("🧠 PyMentor Python Quiz")
     st.write("Test your Python knowledge!")
 
     student_name = st.text_input("Enter your name")
+
+    # Select 10 random questions only once per quiz
+    if "quiz_questions" not in st.session_state:
+        st.session_state["quiz_questions"] = random.sample(questions, 10)
+
+    quiz_questions = st.session_state["quiz_questions"]
 
     with st.form("python_quiz_form"):
 
@@ -108,7 +116,7 @@ if page == "Take Quiz":
 
         answers = []
 
-        for index, question in enumerate(questions):
+        for index, question in enumerate(quiz_questions):
 
             st.write(f"### Question {index + 1}")
             st.write("Topic:", question["topic"])
@@ -137,7 +145,7 @@ if page == "Take Quiz":
             score = 0
             topic_results = {}
 
-            for index, question in enumerate(questions):
+            for index, question in enumerate(quiz_questions):
 
                 correct = evaluate_answer(
                     answers[index],
@@ -163,7 +171,7 @@ if page == "Take Quiz":
                     score += 1
                     topic_results[question["topic"]]["correct"] += 1
 
-            total = len(questions)
+            total = len(quiz_questions)
             percentage = (score / total * 100) if total else 0
 
             st.session_state["quiz_result"] = {
@@ -173,6 +181,14 @@ if page == "Take Quiz":
                 "percentage": percentage,
                 "topics": topic_results
             }
+
+            # Prepare a fresh quiz for the next attempt
+            st.session_state["quiz_questions"] = random.sample(questions, 10)
+
+            for index in range(10):
+                st.session_state.pop(f"quiz_answer_{index}", None)
+
+            st.rerun()
 
     # Display results
     result = st.session_state.get("quiz_result")
@@ -210,6 +226,38 @@ if page == "Take Quiz":
 
     st.stop()
 
+if page == "AI Tutor":
+
+    st.title("🤖 PyMentor AI Tutor")
+    st.write("Your personal Python learning assistant.")
+
+    st.divider()
+
+    question = st.text_area(
+        "Ask your Python question:",
+        placeholder="Example: Explain Python loops with an example."
+    )
+
+    if st.button("Ask PyMentor", type="primary"):
+
+        if not question.strip():
+            st.warning("Please enter a question.")
+
+        else:
+            with st.spinner("PyMentor is thinking..."):
+
+                try:
+                    answer = ask_tutor(question)
+
+                    st.subheader("💡 PyMentor's Explanation")
+                    st.markdown(answer)
+
+                except Exception as error:
+                    st.error(f"Something went wrong: {error}")
+
+    st.stop()
+
+  
 
 try:
     students = get_students()
