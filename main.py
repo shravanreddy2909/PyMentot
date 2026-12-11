@@ -8,18 +8,19 @@ from database import (
     get_topic_performance
     
 )
-from analystics import compare_progress
+from analystics import compare_progress, compare_topic_progress
 from student import register_student
 from ml_model import predict_student
 from recomendations import recomend_topics
+
 from database import (
     create_database,
     create_session,
     save_attempt,
     get_topic_performance,
-    get_student_history
+    get_student_history,
+    get_topic_history
 )
-
 
 # STEP 1: Initialize database
 create_database()
@@ -131,3 +132,6 @@ else:
         print("Score:", correct, "/", total)
         print("Percentage:", round(percentage, 2), "%")
 compare_progress(history)
+topic_history = get_topic_history(student_name)
+
+compare_topic_progress(topic_history)

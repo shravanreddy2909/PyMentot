@@ -51,3 +51,49 @@ def compare_progress(history):
         print("Status: No change")
 
     print("Difference:", round(difference, 2), "percentage points")
+def compare_topic_progress(history):
+
+    topic_data = {}
+
+    for record in history:
+        topic = record[0]
+        session_id = record[1]
+        correct = record[3]
+        total = record[4]
+
+        accuracy = (correct / total) * 100
+
+        if topic not in topic_data:
+            topic_data[topic] = []
+
+        topic_data[topic].append({
+            "session": session_id,
+            "accuracy": accuracy
+        })
+
+    print("\n===== TOPIC-WISE PROGRESS =====")
+
+    for topic, sessions in topic_data.items():
+
+        if len(sessions) < 2:
+            print("\nTopic:", topic)
+            print("Not enough history to compare.")
+            continue
+
+        latest = sessions[0]["accuracy"]
+        previous = sessions[1]["accuracy"]
+
+        difference = latest - previous
+
+        print("\nTopic:", topic)
+        print("Previous Accuracy:", round(previous, 2), "%")
+        print("Latest Accuracy:", round(latest, 2), "%")
+
+        if difference > 0:
+            print("Status: Improving")
+        elif difference < 0:
+            print("Status: Declining")
+        else:
+            print("Status: Stable")
+
+        print("Difference:", round(difference, 2), "percentage points")

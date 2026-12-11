@@ -141,3 +141,26 @@ def get_student_history(name):
     records = cursor.fetchall()
     conn.close()
     return records
+def get_topic_history(name):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT
+            a.topic,
+            a.session_id,
+            s.created_at,
+            SUM(a.is_correct),
+            COUNT(*)
+        FROM attempts a
+        JOIN sessions s
+        ON a.session_id = s.session_id
+        WHERE a.student_name = ?
+        GROUP BY a.topic, a.session_id, s.created_at
+        ORDER BY s.created_at DESC
+    """, (name,))
+
+    records = cursor.fetchall()
+    conn.close()
+
+    return records
