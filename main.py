@@ -6,10 +6,19 @@ from database import (
     create_session,
     save_attempt,
     get_topic_performance
+    
 )
+from analystics import compare_progress
 from student import register_student
 from ml_model import predict_student
 from recomendations import recomend_topics
+from database import (
+    create_database,
+    create_session,
+    save_attempt,
+    get_topic_performance,
+    get_student_history
+)
 
 
 # STEP 1: Initialize database
@@ -100,11 +109,25 @@ for topic, correct, total_questions in records:
     print("ML Prediction:", recommendation)
 
 
-# STEP 7: Rule-based practice recommendations
-print("\n===== PERSONALIZED PRACTICE PLAN =====")
+
 
 recomend_topics(topic_scores)
 
 
 print("\n===== QUIZ COMPLETED =====")
 print("Your session has been saved successfully!")
+print("\n===== STUDENT LEARNING HISTORY =====")
+
+history = get_student_history(student_name)
+
+if not history:
+    print("No previous quiz history found.")
+else:
+    for session, date, total, correct in history:
+        percentage = (correct / total) * 100
+
+        print("\nDate:", date)
+        print("Session:", session[:8])
+        print("Score:", correct, "/", total)
+        print("Percentage:", round(percentage, 2), "%")
+compare_progress(history)

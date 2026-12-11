@@ -126,17 +126,18 @@ def get_student_history(name):
 
     cursor.execute("""
         SELECT
-            session_id,
-            created_at,
+            a.session_id,
+            s.created_at,
             COUNT(*),
-            SUM(is_correct)
-        FROM attempts
-        WHERE student_name = ?
-        GROUP BY session_id, created_at
-        ORDER BY created_at DESC
+            SUM(a.is_correct)
+        FROM attempts a
+        JOIN sessions s
+        ON a.session_id = s.session_id
+        WHERE a.student_name = ?
+        GROUP BY a.session_id, s.created_at
+        ORDER BY s.created_at DESC
     """, (name,))
 
     records = cursor.fetchall()
     conn.close()
-
     return records
