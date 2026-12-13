@@ -1,4 +1,3 @@
-
 import random
 import uuid
 
@@ -14,198 +13,334 @@ from database import (
     get_student_sessions,
     get_student_topic_history,
 )
-
 from questions import questions
 from evaluator import evaluate_answer
 from ai_tutor import ask_tutor
 
 
-
-# ---------- PAGE CONFIGURATION ----------
+# =========================================================
+# PAGE CONFIG + VISUAL SYSTEM
+# =========================================================
 
 st.set_page_config(
-    page_title="PyMentor",
+    page_title="PyMentor — Learn Python with clarity",
     page_icon="🎓",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.markdown("""
-<style>
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
 
-/* Main application */
-.stApp {
-    background-color: #F5F2E9;
-    color: #26352D;
-    font-family: 'Inter', sans-serif;
-}
+    :root {
+        --paper: #F5F3EC;
+        --paper-deep: #ECEDE4;
+        --white: #FFFEFA;
+        --ink: #202A24;
+        --muted: #778078;
+        --green: #234C3B;
+        --green-dark: #173729;
+        --sage: #DCE5D9;
+        --line: #E4E5DC;
+        --gold: #B38A55;
+    }
 
-/* Main content spacing */
-.block-container {
-    padding-top: 2.2rem;
-    padding-bottom: 3rem;
-    max-width: 1250px;
-}
+    html, body, [class*="css"] {
+        font-family: 'DM Sans', sans-serif;
+        color: var(--ink);
+    }
 
-/* Headings */
-h1, h2, h3 {
-    color: #183D30 !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.5px;
-}
+    .stApp {
+        background: var(--paper);
+        color: var(--ink);
+    }
 
-/* Paragraphs */
-p, label, .stMarkdown {
-    color: #35483D;
-}
+    [data-testid="stHeader"] {
+        background: rgba(245,243,236,0.88);
+    }
 
-/* Sidebar */
-[data-testid="stSidebar"] {
-    background-color: #E5E9DF;
-    border-right: 1px solid #D5DDD2;
-}
+    [data-testid="stToolbar"] { right: 1rem; }
 
-/* ALL APP BUTTONS: deep green with warm cream text */
-.stButton > button,
-.stFormSubmitButton > button,
-div[data-testid="stButton"] button,
-div[data-testid="stFormSubmitButton"] button,
-button[kind="primary"],
-button[kind="secondary"],
-button[data-testid="stBaseButton-primary"],
-button[data-testid="stBaseButton-secondary"] {
-    background: #174D3A !important;
-    background-color: #174D3A !important;
-    color: #F5EBD8 !important;
-    -webkit-text-fill-color: #F5EBD8 !important;
-    border: 1px solid #174D3A !important;
-    border-radius: 10px !important;
-    padding: 0.60rem 1.25rem !important;
-    font-weight: 600 !important;
-    opacity: 1 !important;
-    box-shadow: 0 2px 5px rgba(15, 45, 34, 0.12) !important;
-    transition: background-color 180ms ease, border-color 180ms ease,
-                color 180ms ease, transform 180ms ease,
-                box-shadow 180ms ease !important;
-}
+    .main .block-container {
+        max-width: 1320px;
+        padding: 2.2rem 3rem 3rem;
+    }
 
-/* Keep nested Streamlit button labels cream as well */
-.stButton > button *,
-.stFormSubmitButton > button *,
-div[data-testid="stButton"] button *,
-div[data-testid="stFormSubmitButton"] button * {
-    color: #F5EBD8 !important;
-    -webkit-text-fill-color: #F5EBD8 !important;
-    opacity: 1 !important;
-    background-color: transparent !important;
-}
+    h1, h2, h3 {
+        color: var(--green-dark) !important;
+        letter-spacing: -0.035em !important;
+    }
 
-/* Smooth hover effect across the logged-in app and auth screens */
-.stButton > button:hover,
-.stFormSubmitButton > button:hover,
-div[data-testid="stButton"] button:hover,
-div[data-testid="stFormSubmitButton"] button:hover,
-button[kind="primary"]:hover,
-button[kind="secondary"]:hover,
-button[data-testid="stBaseButton-primary"]:hover,
-button[data-testid="stBaseButton-secondary"]:hover {
-    background: #0D382A !important;
-    background-color: #0D382A !important;
-    color: #F5EBD8 !important;
-    -webkit-text-fill-color: #F5EBD8 !important;
-    border-color: #0D382A !important;
-    transform: translateY(-2px) !important;
-    box-shadow: 0 7px 16px rgba(13, 56, 42, 0.22) !important;
-}
+    h1, .display-title {
+        font-family: 'Instrument Serif', serif !important;
+        font-weight: 400 !important;
+        letter-spacing: -0.025em !important;
+    }
 
-.stButton > button:hover *,
-.stFormSubmitButton > button:hover *,
-div[data-testid="stButton"] button:hover *,
-div[data-testid="stFormSubmitButton"] button:hover * {
-    color: #F5EBD8 !important;
-    -webkit-text-fill-color: #F5EBD8 !important;
-    background-color: transparent !important;
-}
+    h1 { font-size: clamp(2.6rem, 4vw, 4.2rem) !important; }
+    h2 { font-size: 1.75rem !important; font-weight: 600 !important; }
+    h3 { font-size: 1.18rem !important; font-weight: 600 !important; }
 
-/* Accessible keyboard focus */
-.stButton > button:focus-visible,
-.stFormSubmitButton > button:focus-visible {
-    outline: 3px solid #C6A978 !important;
-    outline-offset: 3px !important;
-}
+    p, label, .stMarkdown, [data-testid="stCaptionContainer"] {
+        color: #4E5B52;
+    }
 
-/* Input fields */
-.stTextInput input,
-.stTextArea textarea {
-    background-color: #FFFFFF;
-    color: #26352D;
-    border: 1px solid #D5DDD2;
-    border-radius: 9px;
-}
+    [data-testid="stSidebar"] {
+        background: #E9EDE4;
+        border-right: 1px solid #DCE2D8;
+    }
 
-/* Tabs */
-.stTabs [data-baseweb="tab"] {
-    color: #52665A;
-    font-weight: 600;
-}
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: 1.6rem;
+    }
 
-.stTabs [aria-selected="true"] {
-    color: #183D30 !important;
-}
+    [data-testid="stSidebar"] .stRadio > label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: #879087;
+    }
 
-/* Metric cards */
-[data-testid="stMetric"] {
-    background-color: #FFFFFF;
-    padding: 20px;
-    border: 1px solid #E1E5DC;
-    border-radius: 14px;
-}
+    [data-testid="stSidebar"] [role="radiogroup"] {
+        gap: .45rem;
+    }
 
-/* Progress bars */
-.stProgress > div > div > div {
-    background-color: #285641;
-}
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        background: transparent;
+        border-radius: 10px;
+        padding: .55rem .7rem;
+        transition: background .18s ease;
+    }
 
-/* Dataframes */
-[data-testid="stDataFrame"] {
-    border: 1px solid #E1E5DC;
-    border-radius: 12px;
-}
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+        background: #DDE5DA;
+    }
 
-/* Dividers */
-hr {
-    border-color: #DCE2D8;
-}
+    [data-testid="stSidebar"] [role="radiogroup"] label p {
+        color: #34483B !important;
+        font-weight: 600;
+    }
 
-/* Containers */
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background-color: #FFFFFF;
-    border-radius: 14px;
-    border-color: #E1E5DC;
-}
+    /* Buttons */
+    .stButton > button,
+    .stFormSubmitButton > button {
+        background: var(--green) !important;
+        color: #F8F4E9 !important;
+        border: 1px solid var(--green) !important;
+        border-radius: 8px !important;
+        min-height: 2.75rem;
+        padding: .55rem 1.15rem !important;
+        font-weight: 600 !important;
+        box-shadow: none !important;
+        transition: all .18s ease !important;
+    }
 
-/* Remove excessive top decoration */
-[data-testid="stHeader"] {
-    background-color: transparent;
-}
+    .stButton > button *,
+    .stFormSubmitButton > button * {
+        color: #F8F4E9 !important;
+        -webkit-text-fill-color: #F8F4E9 !important;
+    }
 
-</style>
-""", unsafe_allow_html=True)
+    .stButton > button:hover,
+    .stFormSubmitButton > button:hover {
+        background: var(--green-dark) !important;
+        border-color: var(--green-dark) !important;
+        transform: translateY(-1px);
+        box-shadow: 0 5px 14px rgba(23,55,41,.13) !important;
+    }
+
+    .stButton > button:focus,
+    .stFormSubmitButton > button:focus {
+        box-shadow: 0 0 0 3px rgba(179,138,85,.25) !important;
+    }
+
+    /* Inputs */
+    .stTextInput input, .stTextArea textarea {
+        background: var(--white) !important;
+        color: var(--ink) !important;
+        border: 1px solid #D9DED5 !important;
+        border-radius: 8px !important;
+    }
+
+    .stTextInput input:focus, .stTextArea textarea:focus {
+        border-color: #78927D !important;
+        box-shadow: 0 0 0 1px #78927D !important;
+    }
+
+    [data-baseweb="tab-list"] {
+        gap: 1.2rem;
+        border-bottom: 1px solid var(--line);
+    }
+
+    [data-baseweb="tab"] {
+        color: #718076;
+        font-weight: 600;
+    }
+
+    [aria-selected="true"][data-baseweb="tab"] {
+        color: var(--green) !important;
+    }
+
+    [data-testid="stMetric"] {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 1.05rem 1.15rem;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #778078 !important;
+        font-size: .78rem;
+        font-weight: 600;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: var(--green-dark) !important;
+        font-weight: 700;
+    }
+
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+    }
+
+    [data-testid="stProgress"] > div > div > div {
+        background: var(--green) !important;
+    }
+
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    hr {
+        border-color: var(--line) !important;
+        margin: 1.6rem 0;
+    }
+
+    .eyebrow {
+        color: var(--gold);
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .19em;
+        text-transform: uppercase;
+        margin-bottom: .5rem;
+    }
+
+    .muted-copy {
+        color: var(--muted);
+        font-size: .94rem;
+        line-height: 1.7;
+    }
+
+    .brand-wordmark {
+        font-family: 'Instrument Serif', serif;
+        color: var(--green-dark);
+        font-size: 2.05rem;
+        line-height: 1;
+        letter-spacing: -.03em;
+    }
+
+    .hero-panel {
+        background: #E7ECE3;
+        border: 1px solid #DCE4D9;
+        border-radius: 16px;
+        padding: 2.2rem 2.4rem;
+        margin: .6rem 0 1.6rem;
+    }
+
+    .hero-panel .hero-kicker {
+        color: #8B704D;
+        text-transform: uppercase;
+        font-size: .68rem;
+        letter-spacing: .18em;
+        font-weight: 700;
+        margin-bottom: .7rem;
+    }
+
+    .hero-panel .hero-heading {
+        font-family: 'Instrument Serif', serif;
+        color: #1C3B2D;
+        font-size: clamp(2.2rem, 4vw, 3.5rem);
+        line-height: 1.02;
+        letter-spacing: -.025em;
+        margin: 0;
+    }
+
+    .hero-panel .hero-sub {
+        color: #5E6B60;
+        max-width: 660px;
+        line-height: 1.7;
+        margin-top: .9rem;
+    }
+
+    .section-kicker {
+        color: #9A805D;
+        text-transform: uppercase;
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .16em;
+        margin-bottom: .35rem;
+    }
+
+    .question-number {
+        color: #A18155;
+        font-size: .7rem;
+        font-weight: 700;
+        letter-spacing: .16em;
+        text-transform: uppercase;
+    }
+
+    .auth-shell {
+        max-width: 900px;
+        margin: 2rem auto;
+        background: #FFFEFA;
+        border: 1px solid #E4E5DC;
+        border-radius: 18px;
+        padding: 2rem 2.2rem;
+    }
+
+    .chat-answer {
+        background: #FFFEFA;
+        border: 1px solid #E4E5DC;
+        border-left: 3px solid #78927D;
+        border-radius: 4px 12px 12px 4px;
+        padding: 1.2rem 1.35rem;
+        line-height: 1.8;
+    }
+
+    .footer-note {
+        color: #929A91;
+        font-size: .72rem;
+        letter-spacing: .08em;
+        text-align: center;
+        padding: 1.4rem 0 .3rem;
+    }
+
+    @media (max-width: 800px) {
+        .main .block-container { padding: 1.2rem 1rem 2rem; }
+        .hero-panel { padding: 1.5rem; }
+        .auth-shell { padding: 1.2rem; margin: .5rem auto; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 create_database()
 
 
-# ---------- SUPABASE DATABASE HISTORY FUNCTIONS ----------
+# =========================================================
+# DATA HELPERS
+# =========================================================
 
 def _history_records_to_dataframe(records, columns):
-    """
-    Convert Supabase history results into the DataFrame shape
-    already used by the dashboard.
-
-    Supports either tuple/list rows or dictionaries returned
-    by a Supabase query helper.
-    """
     normalized = []
-
     for record in records or []:
         if isinstance(record, dict):
             if columns == ["session_id", "created_at", "total", "correct"]:
@@ -226,986 +361,546 @@ def _history_records_to_dataframe(records, columns):
         else:
             normalized.append(dict(zip(columns, record)))
 
-    return pd.DataFrame(normalized, columns=columns)
+    frame = pd.DataFrame(normalized, columns=columns)
+    if not frame.empty:
+        frame["total"] = pd.to_numeric(frame["total"], errors="coerce").fillna(0)
+        frame["correct"] = pd.to_numeric(frame["correct"], errors="coerce").fillna(0)
+    return frame
 
 
 def get_session_history(student_id):
-    """Return only the logged-in student's quiz sessions."""
-    records = get_student_sessions(student_id)
     return _history_records_to_dataframe(
-        records,
-        ["session_id", "created_at", "total", "correct"]
+        get_student_sessions(student_id),
+        ["session_id", "created_at", "total", "correct"],
     )
 
 
 def get_topic_history(student_id):
-    """Return only the logged-in student's topic performance."""
-    records = get_student_topic_history(student_id)
     return _history_records_to_dataframe(
-        records,
-        ["topic", "session_id", "created_at", "total", "correct"]
+        get_student_topic_history(student_id),
+        ["topic", "session_id", "created_at", "total", "correct"],
     )
 
 
-# ---------- AUTHENTICATION ----------
+def init_state():
+    defaults = {
+        "logged_in": False,
+        "student_id": None,
+        "full_name": None,
+        "show_auth": False,
+        "quiz_questions": None,
+        "quiz_id": None,
+        "quiz_result": None,
+        "tutor_messages": [],
+    }
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
 
-if "logged_in" not in st.session_state:
-    st.session_state.logged_in = False
 
-if "student_id" not in st.session_state:
-    st.session_state.student_id = None
-
-if "full_name" not in st.session_state:
-    st.session_state.full_name = None
+def start_new_quiz():
+    st.session_state.quiz_questions = random.sample(questions, 10)
+    st.session_state.quiz_id = str(uuid.uuid4())
 
 
-# ---------- LOGIN AND REGISTRATION ----------
+init_state()
 
 
-# ---------- CINEMATIC LANDING PAGE ----------
-
-if "show_auth" not in st.session_state:
-    st.session_state.show_auth = False
+# =========================================================
+# LANDING PAGE
+# =========================================================
 
 if not st.session_state.logged_in and not st.session_state.show_auth:
-
-    st.markdown("""
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap');
-
-    .stApp {
-        background: #EAF0F2 !important;
-        font-family: 'Inter', sans-serif;
-    }
-
-    [data-testid="stSidebar"] {
-        display: none;
-    }
-
-    [data-testid="stHeader"] {
-        background: transparent;
-    }
-
-    .main .block-container {
-        max-width: 1280px;
-        padding-top: 1.5rem;
-        padding-bottom: 2rem;
-        position: relative;
-        z-index: 2;
-    }
-
-    .pm-video-background {
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        overflow: hidden;
-        pointer-events: none;
-        background: #EAF0F2;
-    }
-
-    .pm-video-background video {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        opacity: 0.65;
-    }
-
-    .pm-video-overlay {
-        position: absolute;
-        inset: 0;
-        background: rgba(255,255,255,0.48);
-    }
-
-    .pm-brand {
-        font-family: 'Instrument Serif', serif;
-        font-size: 34px;
-        color: #0F172A;
-        line-height: 1;
-    }
-
-    .pm-brand sup {
-        font-family: 'Inter', sans-serif;
-        font-size: 11px;
-    }
-
-    .pm-nav {
-        display: flex;
-        justify-content: center;
-        gap: 34px;
-        padding-top: 10px;
-    }
-
-    .pm-nav span {
-        font-family: 'Inter', sans-serif;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 1.5px;
-        color: #263746;
-    }
-
-    .pm-hero {
-        min-height: 67vh;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        text-align: center;
-        padding: 50px 20px 20px;
-    }
-
-    .pm-hero h1 {
-        font-family: 'Instrument Serif', serif !important;
-        font-size: clamp(54px, 7vw, 88px) !important;
-        font-weight: 400 !important;
-        line-height: 0.98 !important;
-        letter-spacing: -2px;
-        color: #0F172A !important;
-        max-width: 950px;
-        margin: 0 auto;
-    }
-
-    .pm-hero h1 em {
-        font-style: italic;
-    }
-
-    .pm-description {
-        max-width: 600px;
-        margin: 20px auto 0;
-        padding: 20px 24px;
-        background: rgba(255, 255, 255, 0.86);
-        border-radius: 10px;
-        color: #334155 !important;
-        font-family: 'Inter', sans-serif;
-        font-size: 15px;
-        line-height: 1.8;
-        text-align: center;
-        position: relative;
-        z-index: 2;
-    }
-
-    .pm-footer {
-        text-align: center;
-        font-size: 11px;
-        letter-spacing: 3px;
-        color: #334155;
-        opacity: 0.7;
-        padding: 20px;
-    }
-
-    /* Landing-page Streamlit buttons */
-    div[data-testid="stButton"] > button {
-        background-color: #080808 !important;
-        color: #FFFFFF !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-        border: 1px solid #080808 !important;
-        border-radius: 100px !important;
-        padding: 14px 30px !important;
-        font-family: 'Inter', sans-serif !important;
-        font-size: 14px !important;
-        font-weight: 600 !important;
-        opacity: 1 !important;
-        transition: background-color 0.2s ease, transform 0.2s ease !important;
-    }
-
-    /* Streamlit may wrap the button label in nested elements.
-       Set only the text colour here; do not paint those elements black. */
-    div[data-testid="stButton"] > button *,
-    div[data-testid="stButton"] > button p,
-    div[data-testid="stButton"] > button span,
-    div[data-testid="stButton"] > button div {
-        color: #FFFFFF !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-        opacity: 1 !important;
-        background-color: transparent !important;
-    }
-
-    div[data-testid="stButton"] > button:hover {
-        background-color: #292929 !important;
-        border-color: #292929 !important;
-        color: #FFFFFF !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-        transform: translateY(-1px);
-    }
-
-    div[data-testid="stButton"] > button:hover *,
-    div[data-testid="stButton"] > button:hover p,
-    div[data-testid="stButton"] > button:hover span,
-    div[data-testid="stButton"] > button:hover div {
-        color: #FFFFFF !important;
-        -webkit-text-fill-color: #FFFFFF !important;
-        background-color: transparent !important;
-    }
-
-    @media(max-width: 700px) {
-        .pm-nav {
-            display: none;
-        }
-
-        .pm-hero h1 {
-            font-size: 50px !important;
-        }
-
-        .pm-description {
-            font-size: 14px;
-            padding: 16px 18px;
-        }
-    }
-    </style>
-
-    <div class="pm-video-background">
-        <video autoplay muted loop playsinline>
-            <source
-                src="https://designerstephen.github.io/public-assets/videos/serene-art-hero.mp4"
-                type="video/mp4">
-        </video>
-        <div class="pm-video-overlay"></div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # Navigation
-    nav_left, nav_center, nav_right = st.columns([1, 2, 1])
-
-    with nav_left:
-        st.markdown(
-            '<div class="pm-brand">PyMentor<sup>®</sup></div>',
-            unsafe_allow_html=True
-        )
-
-    with nav_center:
-        st.markdown("""
-        <div class="pm-nav">
-            <span>LEARN</span>
-            <span>TRACK</span>
-            <span>GUIDE</span>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with nav_right:
-        if st.button("Start Learning", key="nav_start"):
-            st.session_state.show_auth = True
-            st.rerun()
-
-    # Hero section
-    st.markdown("""
-    <section class="pm-hero">
-        <h1>Master Python with <em>Personalized</em> Mentorship</h1>
-    </section>
-    """, unsafe_allow_html=True)
-
-    # Keep the description in a separate, simple HTML block.
     st.markdown(
-        '<div class="pm-description">Experience a more personal way to learn Python.'
-        '<br>Build your foundations, practise with interactive quizzes,'
-        '<br>and understand your progress with PyMentor.</div>',
-        unsafe_allow_html=True
+        """
+        <style>
+        [data-testid="stSidebar"] {display:none;}
+        .stApp {
+            background:
+                linear-gradient(rgba(245,243,236,.48), rgba(245,243,236,.70)),
+                url('https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2200&q=85')
+                center/cover fixed;
+        }
+        .main .block-container {max-width:1280px; padding-top:1.7rem;}
+        .landing-title {
+            font-family:'Instrument Serif',serif;
+            color:#172C22;
+            font-size:clamp(3.8rem,8vw,7.2rem);
+            line-height:.94;
+            letter-spacing:-.04em;
+            text-align:center;
+            max-width:980px;
+            margin:5.5rem auto 1.2rem;
+        }
+        .landing-title em {color:#54715C; font-weight:400;}
+        .landing-copy {
+            max-width:590px;
+            margin:0 auto;
+            text-align:center;
+            color:#435348;
+            font-size:1rem;
+            line-height:1.85;
+        }
+        .landing-meta {
+            text-align:center;
+            color:#6F7D70;
+            font-size:.66rem;
+            letter-spacing:.2em;
+            text-transform:uppercase;
+            margin-top:5.2rem;
+        }
+        div[data-testid="stButton"] > button {
+            border-radius:100px !important;
+            min-height:3rem;
+            padding:.7rem 1.6rem !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
 
-    # Actual Streamlit button, connected to authentication
-    left, center, right = st.columns([1, 1.5, 1])
-
-    with center:
-        if st.button(
-            "Begin Your Python Journey  →",
-            key="hero_start"
-        ):
+    nav_l, nav_m, nav_r = st.columns([1.2, 2, 1.2])
+    with nav_l:
+        st.markdown('<div class="brand-wordmark">PyMentor<sup style="font:600 .55rem DM Sans">®</sup></div>', unsafe_allow_html=True)
+    with nav_m:
+        st.markdown(
+            '<div style="text-align:center;padding-top:.6rem;color:#46584A;font-size:.7rem;font-weight:700;letter-spacing:.18em;">LEARN　 TRACK　 GUIDE</div>',
+            unsafe_allow_html=True,
+        )
+    with nav_r:
+        if st.button("Sign in  ↗", key="landing_signin"):
             st.session_state.show_auth = True
             st.rerun()
 
-    st.markdown("""
-    <div class="pm-footer">
-        ENGINEERED FOR THE MODERN DEVELOPER
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="landing-title">Master Python with<br><em>personalized</em> mentorship.</div>
+        <div class="landing-copy">
+            A more thoughtful way to learn Python. Build strong foundations,
+            practise with focused quizzes, and understand your progress with
+            a personal AI learning companion.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
+    _, cta_col, _ = st.columns([1.2, 1, 1.2])
+    with cta_col:
+        st.write("")
+        if st.button("Begin your learning journey  →", key="landing_begin", use_container_width=True):
+            st.session_state.show_auth = True
+            st.rerun()
+
+    st.markdown('<div class="landing-meta">A calmer, clearer way to learn code · Built for curious minds</div>', unsafe_allow_html=True)
     st.stop()
 
 
-# ---------- LOGIN AND REGISTRATION ----------
+# =========================================================
+# AUTHENTICATION
+# =========================================================
 
 if not st.session_state.logged_in:
-
-    st.markdown("""
-    <style>
-    [data-testid="stSidebar"] {
-        display: none;
-    }
-
-    .stApp {
-        background: #F7F7F4;
-    }
-
-    h1, h2, h3 {
-        color: #142B35;
-    }
-    </style>
-    """, unsafe_allow_html=True)
-
-    if st.button("← Back to Home"):
-        st.session_state.show_auth = False
-        st.rerun()
-
-    st.title("PyMentor")
-    st.caption("Your Personal Python Learning Assistant")
-
-    login_tab, register_tab = st.tabs(
-        ["Login", "Register"]
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] {display:none;}
+        .stApp {
+            background:
+                radial-gradient(circle at 12% 12%, #E5EBDD 0, transparent 35%),
+                var(--paper);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
 
-    # ---------- LOGIN ----------
+    _, auth_col, _ = st.columns([1, 2, 1])
+    with auth_col:
+        st.markdown('<div class="brand-wordmark">PyMentor</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-kicker" style="margin-top:1.4rem;">YOUR PERSONAL LEARNING SPACE</div>', unsafe_allow_html=True)
+        st.markdown('<div class="display-title" style="font-size:3.3rem;color:#1C3B2D;line-height:1.02;">Make progress,<br>one concept at a time.</div>', unsafe_allow_html=True)
+        st.write("Sign in to continue your learning journey, or create an account to get started.")
+        st.write("")
 
-    with login_tab:
+        if st.button("← Back to home", key="auth_back"):
+            st.session_state.show_auth = False
+            st.rerun()
 
-        st.subheader("Welcome Back!")
+        login_tab, register_tab = st.tabs(["Sign in", "Create account"])
 
-        with st.form("login_form"):
+        with login_tab:
+            st.write("")
+            with st.form("login_form", clear_on_submit=False):
+                identifier = st.text_input("Username or email", placeholder="Enter your username or email")
+                password = st.text_input("Password", type="password", placeholder="Enter your password")
+                login_button = st.form_submit_button("Sign in to PyMentor", use_container_width=True)
 
-            identifier = st.text_input(
-                "Username or Email"
-            )
-
-            password = st.text_input(
-                "Password",
-                type="password"
-            )
-
-            login_button = st.form_submit_button(
-                "Login",
-                type="primary"
-            )
-
-        if login_button:
-
-            if not identifier.strip() or not password:
-                st.error(
-                    "Please enter your username/email and password."
-                )
-
-            else:
-                account = authenticate_account(
-                    identifier.strip(),
-                    password
-                )
-
-                if account:
-
-                    st.session_state.logged_in = True
-                    st.session_state.student_id = account["student_id"]
-                    st.session_state.full_name = account["full_name"]
-                    st.session_state.show_auth = False
-
-                    st.success("Login successful!")
-                    st.rerun()
-
+            if login_button:
+                if not identifier.strip() or not password:
+                    st.error("Enter both your username/email and password.")
                 else:
-                    st.error(
-                        "Invalid username/email or password."
-                    )
+                    try:
+                        account = authenticate_account(identifier.strip(), password)
+                        if account:
+                            st.session_state.logged_in = True
+                            st.session_state.student_id = account["student_id"]
+                            st.session_state.full_name = account["full_name"]
+                            st.session_state.show_auth = False
+                            st.session_state.tutor_messages = []
+                            st.rerun()
+                        else:
+                            st.error("Those login details don't match. Please try again.")
+                    except Exception as error:
+                        st.error(f"Login failed. Check your database connection. Details: {error}")
 
-    # ---------- REGISTRATION ----------
+        with register_tab:
+            st.write("")
+            with st.form("register_form", clear_on_submit=True):
+                full_name = st.text_input("Full name", placeholder="Your name")
+                username = st.text_input("Username", placeholder="Choose a username")
+                email = st.text_input("Email address", placeholder="you@example.com")
+                new_password = st.text_input("Create password", type="password")
+                confirm_password = st.text_input("Confirm password", type="password")
+                register_button = st.form_submit_button("Create my account", use_container_width=True)
 
-    with register_tab:
-
-        st.subheader("Create Your Account")
-
-        with st.form("register_form"):
-
-            full_name = st.text_input("Full Name")
-            username = st.text_input("Choose Username")
-            email = st.text_input("Email Address")
-
-            new_password = st.text_input(
-                "Create Password",
-                type="password"
-            )
-
-            confirm_password = st.text_input(
-                "Confirm Password",
-                type="password"
-            )
-
-            register_button = st.form_submit_button(
-                "Create Account",
-                type="primary"
-            )
-
-        if register_button:
-
-            if not all([
-                full_name.strip(),
-                username.strip(),
-                email.strip(),
-                new_password,
-                confirm_password
-            ]):
-                st.error("Please fill in all fields.")
-
-            elif new_password != confirm_password:
-                st.error("Passwords do not match.")
-
-            else:
-                try:
-                    create_account(
-                        full_name.strip(),
-                        username.strip(),
-                        email.strip(),
-                        new_password
-                    )
-
-                    st.success(
-                        "Account created successfully! Please log in."
-                    )
-
-                except ValueError as error:
-                    st.error(str(error))
-
-                except Exception as error:
-                    st.error(
-                        f"Could not create your account. Please check your Supabase connection and try again. Details: {error}"
-                    )
+            if register_button:
+                if not all([full_name.strip(), username.strip(), email.strip(), new_password, confirm_password]):
+                    st.error("Please complete every field.")
+                elif new_password != confirm_password:
+                    st.error("Your passwords don't match.")
+                else:
+                    try:
+                        create_account(full_name.strip(), username.strip(), email.strip(), new_password)
+                        st.success("Your account is ready. Switch to Sign in to continue.")
+                    except ValueError as error:
+                        st.error(str(error))
+                    except Exception as error:
+                        st.error(f"Could not create your account. Please check your connection. Details: {error}")
 
     st.stop()
 
 
-
-# ---------- LOGGED-IN USER ----------
+# =========================================================
+# LOGGED-IN APP SHELL
+# =========================================================
 
 student_id = st.session_state.student_id
-student_name = st.session_state.full_name
+student_name = st.session_state.full_name or "Learner"
 
-st.sidebar.success(
-    f"Logged in as {student_name}"
-)
+with st.sidebar:
+    st.markdown('<div class="brand-wordmark">PyMentor<span style="font:600 .6rem DM Sans;color:#A1845C;">®</span></div>', unsafe_allow_html=True)
+    st.caption("YOUR PYTHON LEARNING SPACE")
+    st.divider()
+    st.markdown(f"**{student_name}**")
+    st.caption("Personal learning account")
+    page = st.radio(
+        "Workspace",
+        ["Overview", "Practice quiz", "AI tutor"],
+        label_visibility="visible",
+    )
+    st.divider()
+    st.markdown(
+        '<div style="font-size:.72rem;line-height:1.7;color:#7B877C;">LEARN AT YOUR PACE<br>Build understanding through<br>practice and reflection.</div>',
+        unsafe_allow_html=True,
+    )
+    st.write("")
+    if st.button("Log out", use_container_width=True):
+        for key in list(st.session_state.keys()):
+            del st.session_state[key]
+        st.rerun()
 
-if st.sidebar.button("Logout"):
 
-    # Clear all user and quiz state before logging out.
-    for key in list(st.session_state.keys()):
-        del st.session_state[key]
+# =========================================================
+# OVERVIEW / DASHBOARD
+# =========================================================
 
-    st.rerun()
+if page == "Overview":
+    st.markdown('<div class="eyebrow">YOUR LEARNING OVERVIEW</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="display-title" style="font-size:3.5rem;line-height:1.02;">Welcome back, {student_name.split()[0]}.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="muted-copy">Small, consistent steps turn into meaningful progress. Here is how your Python practice is going.</div>', unsafe_allow_html=True)
 
+    st.markdown(
+        """
+        <div class="hero-panel">
+            <div class="hero-kicker">A little progress, every day</div>
+            <div class="hero-heading">Understand more.<br>Build with confidence.</div>
+            <div class="hero-sub">Use your quiz history to spot strengths, revisit topics that need attention, and keep moving forward at your own pace.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-# ---------- NAVIGATION ----------
+    try:
+        history = get_session_history(student_id)
+        topic_data = get_topic_history(student_id)
+    except Exception as error:
+        st.error(f"Could not load your learning data: {error}")
+        st.stop()
 
-st.sidebar.title("Navigation")
+    if history.empty:
+        st.markdown('<div class="section-kicker">YOUR FIRST MILESTONE</div>', unsafe_allow_html=True)
+        st.subheader("Your learning story starts here.")
+        st.write("Complete your first 10-question quiz. Your scores, topic strengths, and progress will appear here.")
+        if st.button("Take your first quiz  →"):
+            start_new_quiz()
+            st.session_state.page_override = "Practice quiz"
+            st.rerun()
+        st.stop()
 
-page = st.sidebar.radio(
-    "Choose a page",
-    ["Dashboard", "Take Quiz", "AI Tutor"]
-)
+    history["total"] = pd.to_numeric(history["total"], errors="coerce").fillna(0)
+    history["correct"] = pd.to_numeric(history["correct"], errors="coerce").fillna(0)
+    history["accuracy"] = (history["correct"] / history["total"].replace(0, pd.NA) * 100).fillna(0)
 
+    total_sessions = len(history)
+    total_questions = int(history["total"].sum())
+    total_correct = int(history["correct"].sum())
+    overall_accuracy = total_correct / total_questions * 100 if total_questions else 0
+    latest_accuracy = float(history.iloc[-1]["accuracy"])
+    delta = None
+    if total_sessions > 1:
+        delta = latest_accuracy - float(history.iloc[-2]["accuracy"])
 
-# ==================================================
-# TAKE QUIZ
-# ==================================================
+    st.markdown('<div class="section-kicker">AT A GLANCE</div>', unsafe_allow_html=True)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Quiz sessions", total_sessions)
+    m2.metric("Questions practised", total_questions)
+    m3.metric("Overall accuracy", f"{overall_accuracy:.0f}%")
+    m4.metric("Latest quiz", f"{latest_accuracy:.0f}%", delta=f"{delta:+.0f} pts" if delta is not None else None)
 
-if page == "Take Quiz":
+    st.divider()
+    left, right = st.columns([1.55, 1])
+    with left:
+        st.markdown('<div class="section-kicker">YOUR CONSISTENCY</div>', unsafe_allow_html=True)
+        st.subheader("Learning progress")
+        chart = history[["created_at", "accuracy"]].copy()
+        chart["created_at"] = pd.to_datetime(chart["created_at"], errors="coerce")
+        chart = chart.dropna(subset=["created_at"]).set_index("created_at")
+        if not chart.empty:
+            st.line_chart(chart, y="accuracy", y_label="Accuracy (%)", height=280)
+        else:
+            st.info("Your progress chart will appear after another quiz.")
+    with right:
+        st.markdown('<div class="section-kicker">LATEST RESULT</div>', unsafe_allow_html=True)
+        st.subheader("Your current level")
+        st.markdown(f'<div class="display-title" style="font-size:4.2rem;color:#234C3B;">{latest_accuracy:.0f}<span style="font:500 1.3rem DM Sans;color:#718076;"> / 100</span></div>', unsafe_allow_html=True)
+        st.progress(min(max(latest_accuracy / 100, 0), 1))
+        if latest_accuracy >= 80:
+            st.write("You're building strong foundations. Keep challenging yourself.")
+        elif latest_accuracy >= 55:
+            st.write("You're making progress. A little more focused practice will help.")
+        else:
+            st.write("Give the fundamentals another pass. Every attempt is useful.")
 
-    st.title("🧠 PyMentor Python Quiz")
+    st.divider()
+    st.markdown('<div class="section-kicker">KNOW YOUR TOPICS</div>', unsafe_allow_html=True)
+    st.subheader("Topic-wise performance")
 
-    st.write(f"Welcome, {student_name}!")
-    st.write("Test your Python knowledge.")
-
-    # Create a new quiz only when one does not exist.
-    if "quiz_questions" not in st.session_state:
-
-        st.session_state.quiz_questions = random.sample(
-            questions,
-            10
+    if topic_data.empty:
+        st.info("Topic insights will appear after your next quiz.")
+    else:
+        topic_data["created_at"] = pd.to_datetime(topic_data["created_at"], errors="coerce")
+        topic_data["total"] = pd.to_numeric(topic_data["total"], errors="coerce").fillna(0)
+        topic_data["correct"] = pd.to_numeric(topic_data["correct"], errors="coerce").fillna(0)
+        latest_topics = (
+            topic_data.sort_values("created_at", ascending=False)
+            .drop_duplicates(subset=["topic"])
+            .copy()
         )
+        latest_topics["accuracy"] = (
+            latest_topics["correct"] / latest_topics["total"].replace(0, pd.NA) * 100
+        ).fillna(0)
+        topic_cols = st.columns(2)
+        for index, (_, row) in enumerate(latest_topics.iterrows()):
+            with topic_cols[index % 2]:
+                with st.container(border=True):
+                    st.markdown(f"**{row['topic']}**")
+                    st.markdown(f"<span style='color:#8B967F;font-size:.8rem'>{row['correct']:.0f} of {row['total']:.0f} correct</span>", unsafe_allow_html=True)
+                    st.progress(min(max(float(row["accuracy"]) / 100, 0), 1))
+                    st.caption(f"{float(row['accuracy']):.0f}% accuracy")
+                    if row["accuracy"] < 50:
+                        st.caption("Focus area · revisit the basics")
+                    elif row["accuracy"] < 75:
+                        st.caption("Developing · keep practising")
+                    else:
+                        st.caption("Strength · ready for a challenge")
 
-        st.session_state.quiz_id = str(uuid.uuid4())
+    st.divider()
+    st.markdown('<div class="section-kicker">RECENT ACTIVITY</div>', unsafe_allow_html=True)
+    st.subheader("Quiz history")
+    display = history.copy()
+    display["Date"] = pd.to_datetime(display["created_at"], errors="coerce").dt.strftime("%d %b %Y, %I:%M %p")
+    display["Score"] = display["correct"].astype(int).astype(str) + " / " + display["total"].astype(int).astype(str)
+    display["Accuracy"] = display["accuracy"].round(0).astype(int).astype(str) + "%"
+    st.dataframe(
+        display[["Date", "Score", "Accuracy"]].iloc[::-1],
+        hide_index=True,
+        use_container_width=True,
+    )
+
+
+# =========================================================
+# PRACTICE QUIZ
+# =========================================================
+
+elif page == "Practice quiz":
+    st.markdown('<div class="eyebrow">PRACTICE · TEST YOUR UNDERSTANDING</div>', unsafe_allow_html=True)
+    st.markdown('<div class="display-title" style="font-size:3.5rem;line-height:1.02;">A little practice goes a long way.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="muted-copy">Ten questions, selected at random from your Python topic bank. Take your time and focus on understanding.</div>', unsafe_allow_html=True)
+
+    if not st.session_state.quiz_questions:
+        start_new_quiz()
 
     quiz_questions = st.session_state.quiz_questions
     quiz_id = st.session_state.quiz_id
 
+    top_a, top_b = st.columns([1, 1])
+    with top_a:
+        st.markdown('<div class="section-kicker">YOUR SESSION</div>', unsafe_allow_html=True)
+        st.write("10 questions · Mixed topics · One attempt")
+    with top_b:
+        st.markdown('<div style="text-align:right;color:#8A927F;font-size:.8rem;padding-top:.2rem;">Answer all questions, then submit your work.</div>', unsafe_allow_html=True)
+
     with st.form("python_quiz_form"):
-
-        st.subheader("Answer the questions")
-
-        answers = []
-
         for index, question in enumerate(quiz_questions):
-
-            st.markdown(f"### Question {index + 1}")
-
-            st.write("Topic:", question["topic"])
-            st.write(question["question"])
-
-            answer = st.text_input(
-                "Your answer",
-                key=f"quiz_answer_{quiz_id}_{index}"
+            st.markdown(
+                f'<div class="question-number">QUESTION {index + 1:02d} &nbsp; / &nbsp; 10</div>',
+                unsafe_allow_html=True,
             )
+            st.markdown(f"### {question['question']}")
+            st.caption(f"TOPIC  ·  {question['topic']}     |     LEVEL  ·  {question.get('difficulty', 'Practice')}")
+            st.text_input(
+                "Your answer",
+                key=f"quiz_answer_{quiz_id}_{index}",
+                placeholder="Type your answer here…",
+                label_visibility="collapsed",
+            )
+            if index < len(quiz_questions) - 1:
+                st.markdown("<hr style='margin:1.2rem 0;border-color:#E8E8DF;'>", unsafe_allow_html=True)
 
-            answers.append(answer)
-
-        submitted = st.form_submit_button(
-            "Submit Quiz",
-            type="primary"
-        )
+        submitted = st.form_submit_button("Submit my answers  →", use_container_width=True)
 
     if submitted:
+        try:
+            session_id = create_session(student_name, student_id)
+            score = 0
+            topic_results = {}
 
-        session_id = create_session(
-            student_name,
-            student_id
-        )
+            for index, question in enumerate(quiz_questions):
+                answer = st.session_state.get(f"quiz_answer_{quiz_id}_{index}", "")
+                correct = evaluate_answer(answer, question["answer"])
+                save_attempt(student_name, question["topic"], correct, session_id)
 
-        score = 0
-        topic_results = {}
+                topic = question["topic"]
+                if topic not in topic_results:
+                    topic_results[topic] = {"correct": 0, "total": 0}
+                topic_results[topic]["total"] += 1
+                if correct:
+                    score += 1
+                    topic_results[topic]["correct"] += 1
 
-        for index, question in enumerate(quiz_questions):
-
-            correct = evaluate_answer(
-                answers[index],
-                question["answer"]
-            )
-
-            # Save each answer under this student's quiz session.
-            save_attempt(
-                student_name,
-                question["topic"],
-                correct,
-                session_id
-            )
-
-            topic = question["topic"]
-
-            if topic not in topic_results:
-                topic_results[topic] = {
-                    "correct": 0,
-                    "total": 0
-                }
-
-            topic_results[topic]["total"] += 1
-
-            if correct:
-                score += 1
-                topic_results[topic]["correct"] += 1
-
-        total = len(quiz_questions)
-        percentage = (score / total) * 100
-
-        st.session_state.quiz_result = {
-            "score": score,
-            "total": total,
-            "percentage": percentage,
-            "topics": topic_results
-        }
-
-        # Generate a different quiz for the next attempt.
-        # A new quiz ID also gives the answer fields fresh keys.
-        st.session_state.quiz_questions = random.sample(
-            questions,
-            10
-        )
-
-        st.session_state.quiz_id = str(uuid.uuid4())
-
-        st.rerun()
-
-    # ---------- DISPLAY RESULTS ----------
+            total = len(quiz_questions)
+            st.session_state.quiz_result = {
+                "score": score,
+                "total": total,
+                "percentage": score / total * 100,
+                "topics": topic_results,
+            }
+            st.session_state.last_submitted_quiz_id = quiz_id
+            start_new_quiz()
+            st.rerun()
+        except Exception as error:
+            st.error(f"We couldn't save this quiz. Please try again. Details: {error}")
 
     result = st.session_state.get("quiz_result")
-
     if result:
-
         st.divider()
-        st.subheader("🏆 Your Quiz Results")
-
-        col1, col2 = st.columns(2)
-
-        col1.metric(
-            "Your Score",
-            f'{result["score"]} / {result["total"]}'
-        )
-
-        col2.metric(
-            "Accuracy",
-            f'{result["percentage"]:.2f}%'
-        )
-
-        st.progress(
-            result["percentage"] / 100
-        )
-
-        st.subheader("Topic-wise Feedback")
-
-        for topic, data in result["topics"].items():
-
-            accuracy = (
-                data["correct"] / data["total"]
-            ) * 100
-
-            st.write(
-                f"**{topic}: {accuracy:.2f}%**"
-            )
-
-            if accuracy < 50:
-                st.warning(
-                    "Revise the basics and practise more."
-                )
-
-            elif accuracy < 75:
-                st.info(
-                    "Good progress. Keep practising."
-                )
-
-            else:
-                st.success(
-                    "Strong performance. Try harder questions."
-                )
-
-
-# ==================================================
-# AI TUTOR
-# ==================================================
-
-elif page == "AI Tutor":
-
-    st.title("🤖 PyMentor AI Tutor")
-
-    st.write(
-        "Your personal Python learning assistant."
-    )
-
-    st.divider()
-
-    question = st.text_area(
-        "Ask your Python question:",
-        placeholder=(
-            "Example: Explain Python loops with an example."
-        )
-    )
-
-    if st.button(
-        "Ask PyMentor",
-        type="primary"
-    ):
-
-        if not question.strip():
-
-            st.warning("Please enter a question.")
-
+        st.markdown('<div class="section-kicker">YOUR LATEST RESULT</div>', unsafe_allow_html=True)
+        st.subheader("Quiz complete.")
+        r1, r2, r3 = st.columns(3)
+        r1.metric("Your score", f"{result['score']} / {result['total']}")
+        r2.metric("Accuracy", f"{result['percentage']:.0f}%")
+        r3.metric("Questions", result["total"])
+        st.progress(result["percentage"] / 100)
+        if result["percentage"] >= 80:
+            st.success("Excellent work. You're developing a strong understanding.")
+        elif result["percentage"] >= 50:
+            st.info("Good effort. Review the topics below and keep practising.")
         else:
-
-            with st.spinner("PyMentor is thinking..."):
-
-                try:
-                    answer = ask_tutor(question)
-
-                    st.subheader(
-                        "💡 PyMentor's Explanation"
-                    )
-
-                    st.markdown(answer)
-
-                except Exception as error:
-                    st.error(
-                        f"Something went wrong: {error}"
-                    )
-
-
-# ==================================================
-# DASHBOARD
-# ==================================================
-
-else:
-
-    st.title("🎓 PyMentor Dashboard")
-
-    st.caption(
-        "Your Personal Python Learning Assistant"
-    )
-
-    st.subheader(
-        f"Welcome, {student_name}!"
-    )
-
-    try:
-        # Both queries use the authenticated student ID.
-        history = get_session_history(student_id)
-        topic_data = get_topic_history(student_id)
-
-    except Exception as error:
-
-        st.error(
-            f"Could not load your Supabase data: {error}"
-        )
-
-        st.stop()
-
-    if history.empty:
-
-        st.info(
-            "You have no quiz history yet. "
-            "Complete your first quiz to see your progress here."
-        )
-
-    else:
-
-        # ---------- CALCULATE STATISTICS ----------
-
-        history["accuracy"] = (
-            history["correct"]
-            / history["total"].replace(0, pd.NA)
-        ) * 100
-
-        history["accuracy"] = (
-            history["accuracy"].fillna(0)
-        )
-
-        total_sessions = len(history)
-
-        total_questions = int(
-            history["total"].sum()
-        )
-
-        total_correct = int(
-            history["correct"].sum()
-        )
-
-        overall_accuracy = (
-            total_correct / total_questions * 100
-            if total_questions > 0 else 0
-        )
-
-        latest_score = float(
-            history.iloc[-1]["accuracy"]
-        )
-
-        if total_sessions >= 2:
-
-            previous_score = float(
-                history.iloc[-2]["accuracy"]
-            )
-
-            score_difference = (
-                latest_score - previous_score
-            )
-
-        else:
-            score_difference = None
-
-        # ---------- TOP METRICS ----------
-
-        st.divider()
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        col1.metric(
-            "Total Sessions",
-            total_sessions
-        )
-
-        col2.metric(
-            "Questions Attempted",
-            total_questions
-        )
-
-        col3.metric(
-            "Overall Accuracy",
-            f"{overall_accuracy:.2f}%"
-        )
-
-        col4.metric(
-            "Latest Accuracy",
-            f"{latest_score:.2f}%",
-            delta=(
-                f"{score_difference:+.2f} percentage points"
-                if score_difference is not None else None
-            )
-        )
-
-        # ---------- LEARNING HISTORY ----------
-
-        st.divider()
-
-        st.subheader("📈 Learning Progress")
-
-        chart_data = history[
-            ["created_at", "accuracy"]
-        ].copy()
-
-        chart_data["created_at"] = pd.to_datetime(
-            chart_data["created_at"]
-        )
-
-        chart_data = chart_data.set_index(
-            "created_at"
-        )
-
-        st.line_chart(
-            chart_data,
-            y="accuracy",
-            x_label="Quiz Date",
-            y_label="Accuracy (%)"
-        )
-
-        # ---------- TOPIC ANALYTICS ----------
-
-        st.divider()
-
-        st.subheader(
-            "📚 Topic-wise Performance"
-        )
-
-        if topic_data.empty:
-
-            st.info(
-                "No topic performance data available yet."
-            )
-
-        else:
-
-            latest_topics = (
-                topic_data
-                .sort_values(
-                    "created_at",
-                    ascending=False
-                )
-                .drop_duplicates(
-                    subset=["topic"]
-                )
-                .copy()
-            )
-
-            latest_topics["accuracy"] = (
-                latest_topics["correct"]
-                / latest_topics["total"]
-            ) * 100
-
-            display_topics = latest_topics[
-                [
-                    "topic",
-                    "correct",
-                    "total",
-                    "accuracy"
-                ]
-            ].copy()
-
-            display_topics.columns = [
-                "Topic",
-                "Correct Answers",
-                "Total Questions",
-                "Accuracy (%)"
-            ]
-
-            col1, col2 = st.columns([2, 1])
-
-            with col1:
-
-                st.bar_chart(
-                    display_topics.set_index(
-                        "Topic"
-                    )["Accuracy (%)"],
-                    y_label="Accuracy (%)"
-                )
-
-            with col2:
-
-                st.dataframe(
-                    display_topics,
-                    hide_index=True,
-                    use_container_width=True
-                )
-
-            # ---------- PERSONALIZED RECOMMENDATIONS ----------
-
-            st.divider()
-
-            st.subheader(
-                "💡 Personalized Practice Plan"
-            )
-
-            for _, row in display_topics.iterrows():
-
-                topic = row["Topic"]
-                accuracy = float(
-                    row["Accuracy (%)"]
-                )
-
+            st.warning("This is a useful starting point. Revisit the basics and try again.")
+
+        st.markdown("#### Topic feedback")
+        feedback_cols = st.columns(2)
+        for index, (topic, data) in enumerate(result["topics"].items()):
+            accuracy = data["correct"] / data["total"] * 100 if data["total"] else 0
+            with feedback_cols[index % 2]:
                 with st.container(border=True):
-
                     st.write(f"**{topic}**")
+                    st.progress(accuracy / 100)
+                    st.caption(f"{data['correct']} / {data['total']} correct · {accuracy:.0f}%")
+        if st.button("Start another quiz  →"):
+            st.session_state.quiz_result = None
+            start_new_quiz()
+            st.rerun()
 
-                    st.progress(
-                        accuracy / 100
-                    )
 
-                    st.write(
-                        f"Accuracy: {accuracy:.2f}%"
-                    )
+# =========================================================
+# AI TUTOR
+# =========================================================
 
-                    if accuracy < 50:
+elif page == "AI tutor":
+    st.markdown('<div class="eyebrow">YOUR PERSONAL PYTHON GUIDE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="display-title" style="font-size:3.5rem;line-height:1.02;">Ask. Explore. Understand.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="muted-copy">Ask a Python question and get a clear, beginner-friendly explanation. You can ask follow-up questions too.</div>', unsafe_allow_html=True)
 
-                        st.warning(
-                            "Weak topic: Revise the basics "
-                            "and solve 5 easy questions."
-                        )
-
-                    elif accuracy < 75:
-
-                        st.info(
-                            "Improving: Practise 5 "
-                            "intermediate questions."
-                        )
-
-                    else:
-
-                        st.success(
-                            "Strong topic: Try 3 "
-                            "advanced questions."
-                        )
-
-        # ---------- SESSION HISTORY ----------
-
-        st.divider()
-
-        st.subheader(
-            "🕒 Quiz Session History"
-        )
-
-        history_display = history.copy()
-
-        history_display["Session"] = (
-            history_display["session_id"]
-            .astype(str)
-            .str[:8]
-        )
-
-        history_display["Date"] = (
-            history_display["created_at"]
-        )
-
-        history_display["Score"] = (
-            history_display["correct"].astype(str)
-            + " / "
-            + history_display["total"].astype(str)
-        )
-
-        history_display["Accuracy"] = (
-            history_display["accuracy"].round(2).astype(str)
-            + "%"
-        )
-
-        st.dataframe(
-            history_display[
-                [
-                    "Date",
-                    "Session",
-                    "Score",
-                    "Accuracy"
-                ]
-            ].iloc[::-1],
-            hide_index=True,
-            use_container_width=True
-        )
-
-    # ---------- FOOTER ----------
-
-    st.divider()
-
-    st.caption(
-        "PyMentor | Built with Python, Supabase, Pandas and Streamlit"
+    st.markdown(
+        """
+        <div class="hero-panel" style="padding:1.3rem 1.6rem;">
+            <div class="hero-kicker">A good place to start</div>
+            <div style="color:#31503D;font-size:1rem;line-height:1.8;">
+                “Explain Python loops with a simple example” ·
+                “What is the difference between a list and a tuple?” ·
+                “Help me understand this error”
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
+
+    if "tutor_messages" not in st.session_state:
+        st.session_state.tutor_messages = []
+
+    for message in st.session_state.tutor_messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    prompt = st.chat_input("Ask PyMentor a Python question…")
+    if prompt:
+        st.session_state.tutor_messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking through your question…"):
+                try:
+                    answer = ask_tutor(prompt)
+                    st.markdown(answer)
+                    st.session_state.tutor_messages.append({"role": "assistant", "content": answer})
+                except Exception as error:
+                    error_message = f"I couldn't answer just now. Please try again. Details: {error}"
+                    st.error(error_message)
+                    st.session_state.tutor_messages.append({"role": "assistant", "content": error_message})
+
+    if st.session_state.tutor_messages:
+        if st.button("Clear conversation"):
+            st.session_state.tutor_messages = []
+            st.rerun()
+
+
+# =========================================================
+# FOOTER
+# =========================================================
+
+st.markdown(
+    '<div class="footer-note">PYMENTOR &nbsp; · &nbsp; BUILT FOR CURIOUS MINDS</div>',
+    unsafe_allow_html=True,
+)
