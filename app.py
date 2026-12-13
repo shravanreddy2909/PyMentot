@@ -1,6 +1,5 @@
 
 import random
-import sqlite3
 import uuid
 
 import pandas as pd
@@ -12,14 +11,14 @@ from database import (
     authenticate_account,
     create_session,
     save_attempt,
+    get_student_sessions,
+    get_student_topic_history,
 )
 
 from questions import questions
 from evaluator import evaluate_answer
 from ai_tutor import ask_tutor
 
-
-DB_NAME = "pymentor.db"
 
 
 # ---------- PAGE CONFIGURATION ----------
@@ -30,73 +29,222 @@ st.set_page_config(
     layout="wide"
 )
 
+st.markdown("""
+<style>
+
+/* Main application */
+.stApp {
+    background-color: #F5F2E9;
+    color: #26352D;
+    font-family: 'Inter', sans-serif;
+}
+
+/* Main content spacing */
+.block-container {
+    padding-top: 2.2rem;
+    padding-bottom: 3rem;
+    max-width: 1250px;
+}
+
+/* Headings */
+h1, h2, h3 {
+    color: #183D30 !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.5px;
+}
+
+/* Paragraphs */
+p, label, .stMarkdown {
+    color: #35483D;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background-color: #E5E9DF;
+    border-right: 1px solid #D5DDD2;
+}
+
+/* ALL APP BUTTONS: deep green with warm cream text */
+.stButton > button,
+.stFormSubmitButton > button,
+div[data-testid="stButton"] button,
+div[data-testid="stFormSubmitButton"] button,
+button[kind="primary"],
+button[kind="secondary"],
+button[data-testid="stBaseButton-primary"],
+button[data-testid="stBaseButton-secondary"] {
+    background: #174D3A !important;
+    background-color: #174D3A !important;
+    color: #F5EBD8 !important;
+    -webkit-text-fill-color: #F5EBD8 !important;
+    border: 1px solid #174D3A !important;
+    border-radius: 10px !important;
+    padding: 0.60rem 1.25rem !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+    box-shadow: 0 2px 5px rgba(15, 45, 34, 0.12) !important;
+    transition: background-color 180ms ease, border-color 180ms ease,
+                color 180ms ease, transform 180ms ease,
+                box-shadow 180ms ease !important;
+}
+
+/* Keep nested Streamlit button labels cream as well */
+.stButton > button *,
+.stFormSubmitButton > button *,
+div[data-testid="stButton"] button *,
+div[data-testid="stFormSubmitButton"] button * {
+    color: #F5EBD8 !important;
+    -webkit-text-fill-color: #F5EBD8 !important;
+    opacity: 1 !important;
+    background-color: transparent !important;
+}
+
+/* Smooth hover effect across the logged-in app and auth screens */
+.stButton > button:hover,
+.stFormSubmitButton > button:hover,
+div[data-testid="stButton"] button:hover,
+div[data-testid="stFormSubmitButton"] button:hover,
+button[kind="primary"]:hover,
+button[kind="secondary"]:hover,
+button[data-testid="stBaseButton-primary"]:hover,
+button[data-testid="stBaseButton-secondary"]:hover {
+    background: #0D382A !important;
+    background-color: #0D382A !important;
+    color: #F5EBD8 !important;
+    -webkit-text-fill-color: #F5EBD8 !important;
+    border-color: #0D382A !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 7px 16px rgba(13, 56, 42, 0.22) !important;
+}
+
+.stButton > button:hover *,
+.stFormSubmitButton > button:hover *,
+div[data-testid="stButton"] button:hover *,
+div[data-testid="stFormSubmitButton"] button:hover * {
+    color: #F5EBD8 !important;
+    -webkit-text-fill-color: #F5EBD8 !important;
+    background-color: transparent !important;
+}
+
+/* Accessible keyboard focus */
+.stButton > button:focus-visible,
+.stFormSubmitButton > button:focus-visible {
+    outline: 3px solid #C6A978 !important;
+    outline-offset: 3px !important;
+}
+
+/* Input fields */
+.stTextInput input,
+.stTextArea textarea {
+    background-color: #FFFFFF;
+    color: #26352D;
+    border: 1px solid #D5DDD2;
+    border-radius: 9px;
+}
+
+/* Tabs */
+.stTabs [data-baseweb="tab"] {
+    color: #52665A;
+    font-weight: 600;
+}
+
+.stTabs [aria-selected="true"] {
+    color: #183D30 !important;
+}
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    padding: 20px;
+    border: 1px solid #E1E5DC;
+    border-radius: 14px;
+}
+
+/* Progress bars */
+.stProgress > div > div > div {
+    background-color: #285641;
+}
+
+/* Dataframes */
+[data-testid="stDataFrame"] {
+    border: 1px solid #E1E5DC;
+    border-radius: 12px;
+}
+
+/* Dividers */
+hr {
+    border-color: #DCE2D8;
+}
+
+/* Containers */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF;
+    border-radius: 14px;
+    border-color: #E1E5DC;
+}
+
+/* Remove excessive top decoration */
+[data-testid="stHeader"] {
+    background-color: transparent;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
 create_database()
 
 
-# ---------- DATABASE HISTORY FUNCTIONS ----------
+# ---------- SUPABASE DATABASE HISTORY FUNCTIONS ----------
+
+def _history_records_to_dataframe(records, columns):
+    """
+    Convert Supabase history results into the DataFrame shape
+    already used by the dashboard.
+
+    Supports either tuple/list rows or dictionaries returned
+    by a Supabase query helper.
+    """
+    normalized = []
+
+    for record in records or []:
+        if isinstance(record, dict):
+            if columns == ["session_id", "created_at", "total", "correct"]:
+                normalized.append({
+                    "session_id": record.get("session_id"),
+                    "created_at": record.get("created_at"),
+                    "total": record.get("total", record.get("question_count", record.get("count", 0))),
+                    "correct": record.get("correct", record.get("correct_count", record.get("sum", 0))),
+                })
+            else:
+                normalized.append({
+                    "topic": record.get("topic"),
+                    "session_id": record.get("session_id"),
+                    "created_at": record.get("created_at"),
+                    "total": record.get("total", record.get("question_count", record.get("count", 0))),
+                    "correct": record.get("correct", record.get("correct_count", record.get("sum", 0))),
+                })
+        else:
+            normalized.append(dict(zip(columns, record)))
+
+    return pd.DataFrame(normalized, columns=columns)
+
 
 def get_session_history(student_id):
-    """Return quiz sessions belonging only to the logged-in student."""
-
-    conn = sqlite3.connect(DB_NAME)
-
-    try:
-        query = """
-            SELECT
-                s.session_id,
-                s.created_at,
-                COUNT(a.id) AS total,
-                COALESCE(SUM(a.is_correct), 0) AS correct
-            FROM sessions s
-            LEFT JOIN attempts a
-                ON s.session_id = a.session_id
-            WHERE s.student_id = ?
-            GROUP BY s.session_id, s.created_at
-            ORDER BY s.created_at ASC
-        """
-
-        return pd.read_sql_query(
-            query,
-            conn,
-            params=(student_id,)
-        )
-
-    finally:
-        conn.close()
+    """Return only the logged-in student's quiz sessions."""
+    records = get_student_sessions(student_id)
+    return _history_records_to_dataframe(
+        records,
+        ["session_id", "created_at", "total", "correct"]
+    )
 
 
 def get_topic_history(student_id):
-    """Return topic performance belonging only to the logged-in student."""
-
-    conn = sqlite3.connect(DB_NAME)
-
-    try:
-        query = """
-            SELECT
-                a.topic,
-                a.session_id,
-                s.created_at,
-                COUNT(a.id) AS total,
-                COALESCE(SUM(a.is_correct), 0) AS correct
-            FROM attempts a
-            JOIN sessions s
-                ON a.session_id = s.session_id
-            WHERE s.student_id = ?
-            GROUP BY
-                a.topic,
-                a.session_id,
-                s.created_at
-            ORDER BY s.created_at DESC
-        """
-
-        return pd.read_sql_query(
-            query,
-            conn,
-            params=(student_id,)
-        )
-
-    finally:
-        conn.close()
+    """Return only the logged-in student's topic performance."""
+    records = get_student_topic_history(student_id)
+    return _history_records_to_dataframe(
+        records,
+        ["topic", "session_id", "created_at", "total", "correct"]
+    )
 
 
 # ---------- AUTHENTICATION ----------
@@ -113,9 +261,290 @@ if "full_name" not in st.session_state:
 
 # ---------- LOGIN AND REGISTRATION ----------
 
+
+# ---------- CINEMATIC LANDING PAGE ----------
+
+if "show_auth" not in st.session_state:
+    st.session_state.show_auth = False
+
+if not st.session_state.logged_in and not st.session_state.show_auth:
+
+    st.markdown("""
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap');
+
+    .stApp {
+        background: #EAF0F2 !important;
+        font-family: 'Inter', sans-serif;
+    }
+
+    [data-testid="stSidebar"] {
+        display: none;
+    }
+
+    [data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    .main .block-container {
+        max-width: 1280px;
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
+        position: relative;
+        z-index: 2;
+    }
+
+    .pm-video-background {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        overflow: hidden;
+        pointer-events: none;
+        background: #EAF0F2;
+    }
+
+    .pm-video-background video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.65;
+    }
+
+    .pm-video-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(255,255,255,0.48);
+    }
+
+    .pm-brand {
+        font-family: 'Instrument Serif', serif;
+        font-size: 34px;
+        color: #0F172A;
+        line-height: 1;
+    }
+
+    .pm-brand sup {
+        font-family: 'Inter', sans-serif;
+        font-size: 11px;
+    }
+
+    .pm-nav {
+        display: flex;
+        justify-content: center;
+        gap: 34px;
+        padding-top: 10px;
+    }
+
+    .pm-nav span {
+        font-family: 'Inter', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1.5px;
+        color: #263746;
+    }
+
+    .pm-hero {
+        min-height: 67vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 50px 20px 20px;
+    }
+
+    .pm-hero h1 {
+        font-family: 'Instrument Serif', serif !important;
+        font-size: clamp(54px, 7vw, 88px) !important;
+        font-weight: 400 !important;
+        line-height: 0.98 !important;
+        letter-spacing: -2px;
+        color: #0F172A !important;
+        max-width: 950px;
+        margin: 0 auto;
+    }
+
+    .pm-hero h1 em {
+        font-style: italic;
+    }
+
+    .pm-description {
+        max-width: 600px;
+        margin: 20px auto 0;
+        padding: 20px 24px;
+        background: rgba(255, 255, 255, 0.86);
+        border-radius: 10px;
+        color: #334155 !important;
+        font-family: 'Inter', sans-serif;
+        font-size: 15px;
+        line-height: 1.8;
+        text-align: center;
+        position: relative;
+        z-index: 2;
+    }
+
+    .pm-footer {
+        text-align: center;
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: #334155;
+        opacity: 0.7;
+        padding: 20px;
+    }
+
+    /* Landing-page Streamlit buttons */
+    div[data-testid="stButton"] > button {
+        background-color: #080808 !important;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        border: 1px solid #080808 !important;
+        border-radius: 100px !important;
+        padding: 14px 30px !important;
+        font-family: 'Inter', sans-serif !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        opacity: 1 !important;
+        transition: background-color 0.2s ease, transform 0.2s ease !important;
+    }
+
+    /* Streamlit may wrap the button label in nested elements.
+       Set only the text colour here; do not paint those elements black. */
+    div[data-testid="stButton"] > button *,
+    div[data-testid="stButton"] > button p,
+    div[data-testid="stButton"] > button span,
+    div[data-testid="stButton"] > button div {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        opacity: 1 !important;
+        background-color: transparent !important;
+    }
+
+    div[data-testid="stButton"] > button:hover {
+        background-color: #292929 !important;
+        border-color: #292929 !important;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        transform: translateY(-1px);
+    }
+
+    div[data-testid="stButton"] > button:hover *,
+    div[data-testid="stButton"] > button:hover p,
+    div[data-testid="stButton"] > button:hover span,
+    div[data-testid="stButton"] > button:hover div {
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        background-color: transparent !important;
+    }
+
+    @media(max-width: 700px) {
+        .pm-nav {
+            display: none;
+        }
+
+        .pm-hero h1 {
+            font-size: 50px !important;
+        }
+
+        .pm-description {
+            font-size: 14px;
+            padding: 16px 18px;
+        }
+    }
+    </style>
+
+    <div class="pm-video-background">
+        <video autoplay muted loop playsinline>
+            <source
+                src="https://designerstephen.github.io/public-assets/videos/serene-art-hero.mp4"
+                type="video/mp4">
+        </video>
+        <div class="pm-video-overlay"></div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Navigation
+    nav_left, nav_center, nav_right = st.columns([1, 2, 1])
+
+    with nav_left:
+        st.markdown(
+            '<div class="pm-brand">PyMentor<sup>®</sup></div>',
+            unsafe_allow_html=True
+        )
+
+    with nav_center:
+        st.markdown("""
+        <div class="pm-nav">
+            <span>LEARN</span>
+            <span>TRACK</span>
+            <span>GUIDE</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with nav_right:
+        if st.button("Start Learning", key="nav_start"):
+            st.session_state.show_auth = True
+            st.rerun()
+
+    # Hero section
+    st.markdown("""
+    <section class="pm-hero">
+        <h1>Master Python with <em>Personalized</em> Mentorship</h1>
+    </section>
+    """, unsafe_allow_html=True)
+
+    # Keep the description in a separate, simple HTML block.
+    st.markdown(
+        '<div class="pm-description">Experience a more personal way to learn Python.'
+        '<br>Build your foundations, practise with interactive quizzes,'
+        '<br>and understand your progress with PyMentor.</div>',
+        unsafe_allow_html=True
+    )
+
+    # Actual Streamlit button, connected to authentication
+    left, center, right = st.columns([1, 1.5, 1])
+
+    with center:
+        if st.button(
+            "Begin Your Python Journey  →",
+            key="hero_start"
+        ):
+            st.session_state.show_auth = True
+            st.rerun()
+
+    st.markdown("""
+    <div class="pm-footer">
+        ENGINEERED FOR THE MODERN DEVELOPER
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.stop()
+
+
+# ---------- LOGIN AND REGISTRATION ----------
+
 if not st.session_state.logged_in:
 
-    st.title("🎓 PyMentor")
+    st.markdown("""
+    <style>
+    [data-testid="stSidebar"] {
+        display: none;
+    }
+
+    .stApp {
+        background: #F7F7F4;
+    }
+
+    h1, h2, h3 {
+        color: #142B35;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+    if st.button("← Back to Home"):
+        st.session_state.show_auth = False
+        st.rerun()
+
+    st.title("PyMentor")
     st.caption("Your Personal Python Learning Assistant")
 
     login_tab, register_tab = st.tabs(
@@ -162,6 +591,7 @@ if not st.session_state.logged_in:
                     st.session_state.logged_in = True
                     st.session_state.student_id = account["student_id"]
                     st.session_state.full_name = account["full_name"]
+                    st.session_state.show_auth = False
 
                     st.success("Login successful!")
                     st.rerun()
@@ -225,15 +655,16 @@ if not st.session_state.logged_in:
                         "Account created successfully! Please log in."
                     )
 
-                except (ValueError, sqlite3.IntegrityError) as error:
+                except ValueError as error:
                     st.error(str(error))
 
-                except sqlite3.Error:
+                except Exception as error:
                     st.error(
-                        "A database error occurred. Please try again."
+                        f"Could not create your account. Please check your Supabase connection and try again. Details: {error}"
                     )
 
     st.stop()
+
 
 
 # ---------- LOGGED-IN USER ----------
@@ -496,10 +927,10 @@ else:
         history = get_session_history(student_id)
         topic_data = get_topic_history(student_id)
 
-    except sqlite3.Error as error:
+    except Exception as error:
 
         st.error(
-            f"Database error: {error}"
+            f"Could not load your Supabase data: {error}"
         )
 
         st.stop()
@@ -776,5 +1207,5 @@ else:
     st.divider()
 
     st.caption(
-        "PyMentor | Built with Python, SQLite, Pandas and Streamlit"
+        "PyMentor | Built with Python, Supabase, Pandas and Streamlit"
     )
